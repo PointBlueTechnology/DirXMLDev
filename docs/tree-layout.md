@@ -159,8 +159,9 @@ The alias is the container's name. When another container in the tree has the
 same name, the nearest parent names are added (`Library@services`,
 `customizing@services.global`). It's a label: the DN in `library.xml` is what
 counts. Two reads of a vault can name a folder differently; compare matches links
-into these folders by DN. A read written over an existing tree (`import-live`, a
-capture) keeps the tree's folder name for a Library the tree already has.
+into these folders by DN. A read or import written over an existing tree
+(`import-live`, a capture, `import-ldif`, `import-project`) keeps the tree's folder
+name for a Library the tree already has.
 
 These objects are read-only references:
 - **Links** to them resolve, and a deploy writes their real DN into a driver's

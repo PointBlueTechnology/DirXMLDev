@@ -7,6 +7,13 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## [Unreleased]
 
+### Changed
+
+- **Folder names kept on import:** `import-ldif` and `import-project` written over an existing tree keep the
+  tree's folder for each Library it already has, as `import-live` and capture do since 0.79.0. A source that
+  holds a second container of the same name (another `Library`) no longer renames the first one's folder
+  (`libraries/Library/` → `libraries/Library@services/`); the new container gets a folder of its own.
+
 ## [0.79.0] - 2026-11-25
 
 ### Changed
