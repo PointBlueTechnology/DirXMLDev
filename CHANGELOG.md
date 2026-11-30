@@ -7,6 +7,8 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## [Unreleased]
 
+## [0.80.0] - 2026-11-30
+
 ### Changed
 
 - **Folder names kept on import:** `import-ldif` and `import-project` written over an existing tree keep the
