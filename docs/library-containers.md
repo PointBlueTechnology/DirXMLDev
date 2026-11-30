@@ -72,17 +72,16 @@ tree/
   (`\ / : * ? " < > |` and control characters become `_`). An `@` already in a `cn` isn't
   escaped, so `libraries/a@b/` could be the container `a@b` or `a` under `b`. The folder's
   `library.xml` `dn=` tells them apart, and the aliases are still unique.
-- **Aliases across re-imports.** An alias read from the tree is kept while the tree is edited.
-  A read of the vault written over an existing tree keeps the tree's folders too: `import-live`,
-  capture and **Update this branch** keep the alias the tree already uses for each Library,
-  matched by DN, and only a container new to the tree gets a fresh one
-  (`Libraries.adoptAliases`, 0.79.0). `import-ldif` and `import-project` still work the aliases out
-  again from that source's containers (`Libraries.assignAliases`): the same containers give the
-  same aliases, but a new container with an existing name can rename an existing folder
-  (`customizing/` → `customizing@services/`). Its files then move and the links' paths change in
-  the tree's history. Compare and deploy aren't affected: they match a link into `libraries/` by
-  its DN (`ModelDiff.linkKeys`), and they skip the objects in `libraries/` anyway. Promotion is,
-  because it copies those files by path. Doing the same for those two imports is open; see below.
+- **Aliases across re-imports.** An alias read from the tree is kept while the tree is edited, and
+  every source written over an existing tree keeps the tree's folders: `import-live`, capture and
+  **Update this branch** (0.79.0), and `import-ldif` and `import-project` (0.80.0) keep the alias
+  the tree already uses for each Library, matched by DN, and only a container new to the tree gets
+  a fresh one (`Libraries.adoptAliases`). On its own a source works the aliases out from its own
+  containers (`Libraries.assignAliases`), so a new container with an existing name would have
+  renamed a folder (`customizing/` → `customizing@services/`). Compare and deploy aren't affected
+  either way: they match a link into `libraries/` by its DN (`ModelDiff.linkKeys`), and they skip
+  the objects in `libraries/` anyway. Promotion copies those files by path, so two projects
+  imported separately can still name one Library differently.
 - **Two of one name across Libraries stop being duplicates.** Each has its own path.
   `DuplicateArtifacts` remains only for two objects of one name in one container, as a Designer
   project can hold (#174).
@@ -99,7 +98,7 @@ tree/
 | Links and deploy | `VaultMapping.pathDn` and `policiesValues` take the DN from the folder's `library.xml`. `ModelDiff`'s skip and `Transaction`'s refusal key on `libraries/` instead of meta. |
 | Simulator export | `ExportWriter` embeds each linked object from its own path. Two objects of one name linked by one driver need distinct names in the export the simulator reads. To check in L2. |
 | Validation | `ValidationScope`, the compile and ECMAScript checks, and `library-other` (one line per folder) learn `libraries/`. A `token-map` that names a table in another Library by DN resolves to that folder. |
-| Promotion | A file in `libraries/` promotes by path, with its folder's `library.xml`, so a folder's alias must be the same in both projects (D2); an alias an `import-ldif` or `import-project` changed (see Open) shows up here. The linkage compare matches a link into `libraries/` by DN, so it doesn't. |
+| Promotion | A file in `libraries/` promotes by path, with its folder's `library.xml`, so a folder's alias must be the same in both projects (D2); two projects imported separately can name one Library differently. The linkage compare matches a link into `libraries/` by DN, so it doesn't. |
 | Query and docs | `query` chain and fishbone print the alias. `tree-layout.md` and `model.md` describe `libraries/`. |
 | Web | The Library view groups objects by Library, own first. Links, `FlowView` and `PromoteView` show `libraries/…` paths. The read-only badge exists already. |
 | Designer project out | `ProjectWriter` should write each object into its own Library in the project. To check whether it writes other Libraries' objects today. |
@@ -164,11 +163,6 @@ tree/
 - **L3 (web):** Library view grouped by Library, paths in links, flow and promote views; pin core.
   Release web and update the lab.
 
-Not in scope: deploying them (D4). Vault reads of other Libraries came after, as #115 (core 0.79.0).
+Not in scope: deploying them (D4). Vault reads of other Libraries came after, as #115 (core 0.79.0), and
+keeping the tree's folders on `import-ldif` and `import-project` after that (core 0.80.0).
 
-## Open
-
-- **Keep aliases on `import-ldif` and `import-project`.** Over an existing tree, give the new
-  model the tree's aliases with `Libraries.adoptAliases`, as the vault reads do since 0.79.0, so
-  only a container new to the tree gets a fresh alias. Then no re-import renames a folder, and
-  promotion between projects whose sources gained Libraries at different times still lines up.

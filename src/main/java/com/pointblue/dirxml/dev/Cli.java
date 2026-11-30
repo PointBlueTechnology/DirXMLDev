@@ -230,7 +230,8 @@ public final class Cli {
     static int importProject(String[] args) throws Exception {
         return usageErrors(() -> {
             Args a = parse(args, 2, 2, "usage: import-project <projectDir> <outDir>");
-            return write(com.pointblue.dirxml.dev.source.ProjectReader.read(Paths.get(a.positional.get(0))), Paths.get(a.positional.get(1)));
+            Path outDir = Paths.get(a.positional.get(1));
+            return write(keepTreeAliases(com.pointblue.dirxml.dev.source.ProjectReader.read(Paths.get(a.positional.get(0))), outDir, null), outDir);
         });
     }
 
@@ -238,8 +239,9 @@ public final class Cli {
     static int importLdif(String[] args) throws Exception {
         return usageErrors(() -> {
             Args a = parse(args, 2, 2, "usage: import-ldif <dump.ldif> <outDir> [--driver-set DN]");
-            return write(com.pointblue.dirxml.dev.source.LdifReader.read(Paths.get(a.positional.get(0)), a.first("driver-set")),
-                Paths.get(a.positional.get(1)));
+            Path outDir = Paths.get(a.positional.get(1));
+            return write(keepTreeAliases(com.pointblue.dirxml.dev.source.LdifReader.read(Paths.get(a.positional.get(0)), a.first("driver-set")), outDir, null),
+                outDir);
         });
     }
 
@@ -306,11 +308,7 @@ public final class Cli {
                     System.err.println("note: " + n);
                 }
             }
-            // over an existing tree: its folder for each other Library it already has, whatever this read would call it
-            if (java.nio.file.Files.isRegularFile(outDir.resolve(com.pointblue.dirxml.dev.ascode.AsCodeWriter.DRIVERSET_MANIFEST))) {
-                com.pointblue.dirxml.dev.model.Libraries.adoptAliases(live,
-                    base != null ? base : com.pointblue.dirxml.dev.ascode.AsCodeReader.read(outDir));
-            }
+            keepTreeAliases(live, outDir, base);
             if (envName != null && java.nio.file.Files.isDirectory(outDir.resolve(com.pointblue.dirxml.dev.deploy.Overrides.DIR))) {
                 live.overrides.putAll(com.pointblue.dirxml.dev.deploy.Overrides.read(outDir));
                 for (String n : com.pointblue.dirxml.dev.deploy.Overrides.foldBack(live, envName, base)) {
@@ -473,6 +471,27 @@ public final class Cli {
 
     private static int doImport(Path export, Path out) throws Exception {
         return write(ExportReader.read(export), out);
+    }
+
+    /**
+     * Over an existing tree, {@code ds} keeps the tree's folder for each other Library the tree already has, matched
+     * by DN, whatever this source would call it: an alias depends on which containers a source holds
+     * ({@code Library} alone, {@code Library@services} beside another {@code Library}). {@code tree} is the
+     * existing tree when the caller has read it already. A tree that can't be read leaves the source's aliases.
+     */
+    static DriverSet keepTreeAliases(DriverSet ds, Path outDir, DriverSet tree) {
+        if (tree == null && java.nio.file.Files.isRegularFile(outDir.resolve(AsCodeWriter.DRIVERSET_MANIFEST))) {
+            try {
+                tree = com.pointblue.dirxml.dev.ascode.AsCodeReader.read(outDir);
+            } catch (java.io.IOException | RuntimeException e) {
+                System.err.println("note: the existing tree in " + outDir + " can't be read (" + e.getMessage()
+                    + "); other Libraries take this source's folder names");
+            }
+        }
+        if (tree != null) {
+            com.pointblue.dirxml.dev.model.Libraries.adoptAliases(ds, tree);
+        }
+        return ds;
     }
 
     private static int write(DriverSet ds, Path out) throws Exception {
