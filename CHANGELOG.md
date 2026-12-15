@@ -7,6 +7,17 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## [Unreleased]
 
+## [0.81.0] - 2026-12-15
+
+### Fixed
+
+- **`driver.migrate --direction vault` queues sync events (#149):** it submitted one `<sync>` per object as a
+  command, which the engine passes to the shim unexpanded; a SCIM driver refused every one ("Unsupported XDS
+  event"). Each `<sync>` is now queued into the driver's subscriber cache, as `driver.submit --mode queue` does, so
+  the engine reads the object, runs matching and creation (or merges an associated one) and sends the add or
+  modify. The command reports the objects as queued (`queued` in JSON too); each one's outcome is in the driver
+  trace. Proven live on a SCIM driver: create, merge and a policy veto.
+
 ## [0.80.0] - 2026-11-30
 
 ### Changed
