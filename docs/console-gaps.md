@@ -226,12 +226,16 @@ which is the engine's doing, not the query's.
 **G5 `driver.migrate --direction vault --base DN --filter F --class C [--max N] [--dry-run]`.** The engine
 has no verb for it: the console's `migrateFromNDS` searches the vault itself and then migrates object by
 object (`migrateObject`, with `migrateStatus` for the progress). The command does the same: an LDAP search,
-then one `<sync class-name src-dn>` command per object through the running driver's subscriber channel
-(`SubmitCommand`), which makes the engine read the object and send its add or modify to the shim; each
-object's status is reported and the run is audited as one line. `--dry-run` lists the objects. The old
+then one `<sync class-name src-dn>` event per object queued into the driver's subscriber cache
+(`QueueEvent`), which the engine processes as its own sync event: it reads the object, matches or creates an
+unassociated one, merges an associated one, and sends the add or modify to the shim. Each queued object is
+reported and the run is audited as one line; the per-object outcome is in the driver trace. *(Changed
+2026-12-15: the first build submitted the `<sync>` as a command (`SubmitCommand`), which skips the engine's
+read-and-merge and hands the raw sync to the shim; live on the OpenText SCIM driver every object failed with
+"Unsupported XDS event to Transorm JSON". Queued, the same four test users were vetoed, created and merged
+correctly.)* `--dry-run` lists the objects. The old
 `driver.migrate --xds` (the engine's `MigrateApp`, from the application) stays as `--direction app`, the
-default when `--xds` is given. Not proven live: the only lab driver that would run safely is a Loopback
-whose publisher policy writes an association back onto the user, so the live check stopped at the dry run.
+default when `--xds` is given. Proven live 2026-12-15 on the edir3 lab's SCIM driver (see the note above).
 
 **G12 `driver.log-level [set] --env E [--driver D]`.** Grounded on Designer's log level page
 (`com.novell.idm.config`, `LogLevelComposite`, and `DSUtil.LOG_LEVEL_n_EVENTS`, read 2026-10-09): the

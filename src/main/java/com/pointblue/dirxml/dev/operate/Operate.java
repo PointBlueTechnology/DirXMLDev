@@ -108,6 +108,11 @@ public final class Operate {
             throw new UnsupportedOperationException("submitCommand");
         }
 
+        /** {@code QueueEvent}: an XDS event into the driver's subscriber cache, processed by the engine as one of its own events. */
+        default void queueEvent(String driverDn, byte[] xds) {
+            throw new UnsupportedOperationException("queueEvent");
+        }
+
         void startDriver(String dn);
 
         void stopDriver(String dn);
@@ -343,6 +348,11 @@ public final class Operate {
             @Override
             public String submitCommand(String driverDn, byte[] xds) {
                 return v.submitCommand(driverDn, xds);
+            }
+
+            @Override
+            public void queueEvent(String driverDn, byte[] xds) {
+                v.queueEvent(driverDn, xds);
             }
 
             public int driverState(String dn) {
@@ -3345,8 +3355,12 @@ public final class Operate {
 
     /**
      * Migrate vault objects into the application (the console's {@code migrateFromNDS}, docs/console-gaps.md
-     * §11): an LDAP search finds them, then each goes down the running driver's subscriber channel as a
-     * {@code <sync>} command, which makes the engine read the object and send its add or modify to the shim.
+     * §11): an LDAP search finds them, then a {@code <sync>} event for each is queued into the driver's
+     * subscriber cache ({@code QueueEvent}). The engine processes it as one of its own sync events: it reads
+     * the object, runs matching and creation for an unassociated one, merges an associated one, and sends the
+     * add or modify to the shim. Submitting the same {@code <sync>} as a command ({@code SubmitCommand}) skips
+     * that and hands the raw sync to the shim, which most shims reject (seen live 2026-12-15 on the SCIM
+     * driver). The outcome per object is in the driver's trace, not in this command's result.
      * Heavy write, audited; {@code dryRun} only lists what would go.
      */
     public static Result migrateIntoApp(Engine engine, Environments.Environment env, String driver, String base, String filter,
@@ -3397,11 +3411,8 @@ public final class Operate {
                 + "<sync class-name=\"" + xmlAttr(className) + "\" event-id=\"dirxmldev-migrate\" src-dn=\"" + xmlAttr(slashDn(e.dn)) + "\"/></input></nds>";
             String status;
             try {
-                String answer = engine.submitCommand(dn, xds.getBytes(StandardCharsets.UTF_8));
-                status = queryStatus(answer);
-                if (status == null) {
-                    status = "submitted";
-                }
+                engine.queueEvent(dn, xds.getBytes(StandardCharsets.UTF_8));
+                status = "queued";
             } catch (RuntimeException ex) {
                 status = "error: " + ex.getMessage();
             }
@@ -3411,14 +3422,15 @@ public final class Operate {
             } else {
                 failed++;
             }
-            t.append(good ? "  ok      " : "  FAILED  ").append(e.dn).append("  ").append(status).append('\n');
+            t.append(good ? "  queued  " : "  FAILED  ").append(e.dn).append("  ").append(status).append('\n');
             j.append(n++ > 0 ? "," : "").append("{\"dn\":").append(q(e.dn)).append(",\"ok\":").append(good).append(",\"status\":").append(q(status)).append("}");
         }
-        t.insert(0, found.size() + " object(s) sent into '" + driver + "': " + ok + " ok, " + failed + " failed\n");
-        j.append("],\"sent\":").append(found.size()).append(",\"succeeded\":").append(ok).append(",\"failed\":").append(failed).append("}");
+        t.insert(0, found.size() + " object(s) queued into '" + driver + "': " + ok + " queued, " + failed + " failed"
+            + (ok > 0 ? "; the engine processes them from the driver's cache, so each object's outcome is in the driver trace" : "") + "\n");
+        j.append("],\"sent\":").append(found.size()).append(",\"queued\":").append(ok).append(",\"succeeded\":").append(ok).append(",\"failed\":").append(failed).append("}");
         DeployLog.Record rec = DeployLog.record(env.name, "operate");
         rec.outcome = failed == 0 ? "ok" : "failed";
-        rec.detail = "driver.migrate --direction vault '" + driver + "': " + found.size() + " object(s) from " + base + " " + filter + " as " + className + ": " + ok + " ok, " + failed + " failed";
+        rec.detail = "driver.migrate --direction vault '" + driver + "': " + found.size() + " object(s) from " + base + " " + filter + " as " + className + ": " + ok + " queued, " + failed + " failed";
         DeployLog.append(tree, rec);
         Result r = new Result();
         r.ok = failed == 0;

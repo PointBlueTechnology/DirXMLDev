@@ -71,6 +71,7 @@ public class OperateTest {
         final Map<String, Integer> startOptions = new LinkedHashMap<>();
         final Map<String, List<Vault.Entry>> searches = new LinkedHashMap<>();   // filter -> entries
         final List<String> submitted = new java.util.ArrayList<>();                // the XDS documents submitCommand saw
+        final List<String> queued = new java.util.ArrayList<>();                   // the XDS events queueEvent saw
         String submitAnswer = "";
         final Map<String, Map<String, List<byte[]>>> replaced = new LinkedHashMap<>();   // dn -> attr -> values
         final List<String> calls = new java.util.ArrayList<>();                           // the secret and log-event operations, as "op dn [detail]"
@@ -184,6 +185,11 @@ public class OperateTest {
         public String submitCommand(String driverDn, byte[] xds) {
             submitted.add(new String(xds, java.nio.charset.StandardCharsets.UTF_8));
             return submitAnswer;
+        }
+
+        @Override
+        public void queueEvent(String driverDn, byte[] xds) {
+            queued.add(new String(xds, java.nio.charset.StandardCharsets.UTF_8));
         }
 
         @Override
@@ -990,7 +996,7 @@ public class OperateTest {
     }
 
     @Test
-    public void migrateIntoTheApplicationSendsOneSyncPerObject() throws Exception {
+    public void migrateIntoTheApplicationQueuesOneSyncPerObject() throws Exception {
         FakeEngine fake = new FakeEngine();
         fake.entries.put(DRIVER_DN, FakeEngine.entry(DRIVER_DN, DRIVER, List.of("Top", "DirXML-Driver")));
         fake.states.put(DRIVER_DN, Vault.STATE_RUNNING);
@@ -1001,12 +1007,14 @@ public class OperateTest {
         Environments.Environment env = env("dev", Environments.Tier.DEV);
         Path tree = Files.createTempDirectory("op");
         Operate.Result dry = Operate.migrateIntoApp(fake, env, DRIVER, "ou=users,o=data", "(employeeType=contractor)", "User", 500, true, false, null, tree);
-        assertTrue(dry.text(), dry.ok && dry.text().contains("2 object(s) would be migrated") && fake.submitted.isEmpty());
+        assertTrue(dry.text(), dry.ok && dry.text().contains("2 object(s) would be migrated") && fake.submitted.isEmpty() && fake.queued.isEmpty());
         Operate.Result r = Operate.migrateIntoApp(fake, env, DRIVER, "ou=users,o=data", "(employeeType=contractor)", "User", 1, false, true, null, tree);
         assertTrue(r.text(), r.ok);
-        assertEquals(1, fake.submitted.size());
-        assertTrue(fake.submitted.get(0), fake.submitted.get(0).contains("<sync class-name=\"User\" event-id=\"dirxmldev-migrate\" src-dn=\"data\\users\\a\"/>"));
-        assertTrue(r.text(), r.text().contains("1 object(s) sent into 'Querytest': 1 ok, 0 failed"));
+        // queued into the cache (QueueEvent), never submitted as a command: a submitted <sync> reaches the shim raw
+        assertTrue(fake.submitted.toString(), fake.submitted.isEmpty());
+        assertEquals(1, fake.queued.size());
+        assertTrue(fake.queued.get(0), fake.queued.get(0).contains("<sync class-name=\"User\" event-id=\"dirxmldev-migrate\" src-dn=\"data\\users\\a\"/>"));
+        assertTrue(r.text(), r.text().contains("1 object(s) queued into 'Querytest': 1 queued, 0 failed"));
         fake.states.put(DRIVER_DN, Vault.STATE_STOPPED);
         Operate.Result stopped = Operate.migrateIntoApp(fake, env, DRIVER, "ou=users,o=data", "(employeeType=contractor)", "User", 500, false, true, null, tree);
         assertTrue(stopped.text(), !stopped.ok && stopped.text().contains("needs a running driver"));
