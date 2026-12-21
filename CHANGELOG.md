@@ -7,6 +7,13 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## [Unreleased]
 
+### Changed
+
+- **A vault name that doesn't resolve says so:** a sign-in check (`SignIn.check`, behind the web's Connections
+  and sign-in checks) against an address whose host name can't be looked up said `Can't reach the vault at ldaps://x:636:
+  x.`, which read as if the name were in twice (Java names an unknown host by the bare name). It now says the
+  name doesn't resolve and, in a container, to add it with `--add-host` / `extra_hosts` or set `--dns`.
+
 ## [0.81.0] - 2026-12-15
 
 ### Fixed

@@ -2,6 +2,7 @@ package com.pointblue.dirxml.dev.deploy;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
 
 import java.net.ConnectException;
 import java.time.Instant;
@@ -45,6 +46,18 @@ public class SignInTest {
         SignIn.Check c = SignIn.classify(wrapped(ce), config());
         assertEquals(SignIn.State.UNREACHABLE, c.state);
         assertNull(c.reason);
+        assertEquals("Can't reach the vault at ldaps://vault01.example:636: Connection refused.", c.message);
+    }
+
+    @Test
+    public void aNameThatDoesntResolveSaysSo() {
+        // JNDI wraps it; Java names an unknown host by the bare name, which read as the name put in twice
+        CommunicationException ce = new CommunicationException("vault01.example:636");
+        ce.setRootCause(new java.net.UnknownHostException("vault01.example"));
+        SignIn.Check c = SignIn.classify(wrapped(ce), config());
+        assertEquals(SignIn.State.UNREACHABLE, c.state);
+        assertTrue(c.message, c.message.startsWith("Can't reach the vault at ldaps://vault01.example:636: the name vault01.example doesn't resolve"));
+        assertTrue(c.message, c.message.contains("--add-host"));
     }
 
     @Test
