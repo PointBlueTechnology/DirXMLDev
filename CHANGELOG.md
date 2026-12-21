@@ -7,6 +7,8 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## [Unreleased]
 
+## [0.82.0] - 2026-12-21
+
 ### Changed
 
 - **A vault name that doesn't resolve says so:** a sign-in check (`SignIn.check`, behind the web's Connections
