@@ -274,7 +274,9 @@ public final class SignIn {
                 || t instanceof java.net.SocketTimeoutException || t instanceof java.net.NoRouteToHostException
                 || t instanceof javax.naming.CommunicationException && !(t.getCause() instanceof javax.net.ssl.SSLException)) {
                 out.state = State.UNREACHABLE;
-                out.message = "Can't reach the vault at " + c.url + ": " + (t.getMessage() == null ? t.getClass().getSimpleName() : t.getMessage()) + ".";
+                out.message = t instanceof java.net.UnknownHostException
+                    ? unknownHost(c.url, t.getMessage())
+                    : "Can't reach the vault at " + c.url + ": " + (t.getMessage() == null ? t.getClass().getSimpleName() : t.getMessage()) + ".";
                 if (!(t instanceof javax.naming.CommunicationException)) {
                     return out;
                 }
@@ -286,6 +288,26 @@ public final class SignIn {
         out.state = State.ERROR;
         out.message = e.getMessage();
         return out;
+    }
+
+    /**
+     * An address whose host name doesn't resolve. Java names an unknown host by the bare name, so the plain form
+     * read "Can't reach the vault at ldaps://x:636: x." as if the name were in twice; this says what's wrong, and
+     * where to fix it in a container (whose DNS is not the host's).
+     */
+    static String unknownHost(String url, String fallback) {
+        String host = fallback;
+        try {
+            java.net.URI u = java.net.URI.create(url.contains("://") ? url : "ldaps://" + url);
+            if (u.getHost() != null) {
+                host = u.getHost();
+            }
+        } catch (IllegalArgumentException | NullPointerException ignored) {
+            // the exception's own name will do
+        }
+        return "Can't reach the vault at " + url + ": the name " + host + " doesn't resolve from here (no DNS answer)."
+            + " In a container the container's DNS decides, not the host's: add the name with --add-host"
+            + " (extra_hosts in compose) or point it at your DNS server with --dns.";
     }
 
     /** eDirectory's reason for a refused bind, in words; null when it gave none we know. */
