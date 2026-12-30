@@ -7,6 +7,12 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## [Unreleased]
 
+### Fixed
+- A server's address derived from its server object was garbage when its IP had a byte above 127
+  (192.168.x.x, 172.16–31.x.x): `networkAddress` was read as text, so those bytes became the UTF-8
+  replacement character and, for example, 192.168.231.201 showed as 191.189.239.191. It is now read
+  as bytes, and a value that reached us as text gives no address rather than a wrong one.
+
 ## [0.82.0] - 2026-12-21
 
 ### Changed
