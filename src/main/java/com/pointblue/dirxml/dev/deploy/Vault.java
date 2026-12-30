@@ -47,10 +47,15 @@ import java.util.TreeMap;
  */
 public final class Vault implements VaultAccess {
 
-    /** Attributes read and written as raw bytes. Names are matched case-insensitively by the server. */
+    /**
+     * Attributes read and written as raw bytes. Names are matched case-insensitively by the server.
+     * {@code networkAddress} ({@code 9#<port><ip>}) is binary too: read as text, every byte above 127
+     * (192.168.x.x is all of them) became U+FFFD and the derived server address was garbage.
+     */
     public static final List<String> BINARY_ATTRS = List.of(
         "XmlData", "DirXML-Data", "DirXML-ConfigValues", "DirXML-ShimConfigInfo", "DirXML-DriverFilter",
-        "DirXML-EngineControlValues", "DirXML-pkgInitialState", "DirXML-pkgExtensions", "DirXML-DriverImage");
+        "DirXML-EngineControlValues", "DirXML-pkgInitialState", "DirXML-pkgExtensions", "DirXML-DriverImage",
+        "networkAddress");
 
     public static final int STATE_STOPPED = 0;
     public static final int STATE_STARTING = 1;

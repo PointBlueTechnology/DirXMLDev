@@ -107,7 +107,7 @@ public final class Servers {
                         continue;
                     }
                     String type = new String(b, 0, hash, StandardCharsets.US_ASCII);
-                    if ((type.equals("9") || type.equals("8")) && b.length >= hash + 7) {
+                    if ((type.equals("9") || type.equals("8")) && b.length >= hash + 7 && !textDecoded(b, hash + 1)) {
                         ip = (b[hash + 3] & 0xFF) + "." + (b[hash + 4] & 0xFF) + "." + (b[hash + 5] & 0xFF) + "." + (b[hash + 6] & 0xFF);
                         break;
                     }
@@ -132,6 +132,21 @@ public final class Servers {
         } catch (RuntimeException e) {
             return null;
         }
+    }
+
+    /**
+     * Whether a {@code networkAddress} value came through a connection that read it as text: the
+     * UTF-8 replacement character (EF BF BD) stands where bytes above 127 were, so the address is
+     * lost. {@link Vault} reads the attribute as bytes; a caller's own connection
+     * ({@link Vault#open(javax.naming.directory.DirContext, com.novell.ldap.LDAPConnection)}) may not.
+     */
+    static boolean textDecoded(byte[] b, int from) {
+        for (int i = from; i + 2 < b.length; i++) {
+            if ((b[i] & 0xFF) == 0xEF && (b[i + 1] & 0xFF) == 0xBF && (b[i + 2] & 0xFF) == 0xBD) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** The URL to reach {@code serverDn}: the environment's, else derived through {@code primary}. */
